@@ -472,7 +472,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v4
         with:
           distribution: temurin
           java-version: 21
@@ -517,10 +517,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v4
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Install JS deps and sync Capacitor Android
         run: |
           npm install -g npm@11
@@ -530,11 +531,36 @@ jobs:
       - name: Compile google, samsung, huawei and fdroid source sets
         run: |
           chmod +x gradlew
-          ./gradlew --console=plain \
-            :app:compileGoogleDebugJavaWithJavac \
-            :app:compileSamsungDebugJavaWithJavac \
-            :app:compileHuaweiDebugJavaWithJavac \
-            :app:compileFdroidDebugJavaWithJavac
+          set -o pipefail
+
+          for attempt in 1 2 3; do
+            log="store-flavor-compile-attempt-${attempt}.log"
+            set +e
+            ./gradlew --console=plain \
+              :app:compileGoogleDebugJavaWithJavac \
+              :app:compileSamsungDebugJavaWithJavac \
+              :app:compileHuaweiDebugJavaWithJavac \
+              :app:compileFdroidDebugJavaWithJavac \
+              2>&1 | tee "$log"
+            status=${PIPESTATUS[0]}
+            set -e
+
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              exit "$status"
+            fi
+
+            if [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+
+            delay=$((attempt * 30))
+            echo "Maven Central throttled dependency downloads; retrying in ${delay}s"
+            sleep "$delay"
+          done
         working-directory: android
 
   android-release:
@@ -599,7 +625,7 @@ jobs:
             exit 1
           fi
           echo "firebase guard: no google-services.json in release build ✓"
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           # Capacitor 8 / the Android Gradle build target Java 21; JDK 17 fails the
@@ -741,7 +767,7 @@ jobs:
             echo "::error::google-services.json present in Samsung release build."
             exit 1
           fi
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -855,7 +881,7 @@ jobs:
           fi
       - name: Sync Capacitor
         run: npx cap sync android
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -1205,7 +1231,7 @@ jobs:
       - name: Sync Capacitor
         if: env.NEEDED == 'true'
         run: npx cap sync android
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: env.NEEDED == 'true'
         with:
           distribution: temurin
