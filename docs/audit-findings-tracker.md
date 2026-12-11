@@ -1,6 +1,6 @@
 # Audit Findings Tracker
-Last updated: 2026-11-09
-Analysed against: origin/main @ `a09abed2b1fe5e89d33c2eb631d865e8a871ed88`
+Last updated: 2026-11-30
+Analysed against: origin/main @ `d7aa8fd6d1a16adfd9271f36990deac7052cae09`
 (clean branch worktree cut from `origin/main` per Step 0 — not the live checkout,
 not a `git show` fallback. macOS/zsh.)
 
@@ -11,7 +11,194 @@ not a `git show` fallback. macOS/zsh.)
 > against source this run; rows tagged `(doc)` carry the status recorded in an audit doc or
 > PR history and were not independently re-checked.
 
-## Window since last run (2026-10-12 → 2026-11-09)
+## Window since last run (2026-11-16 → 2026-11-30)
+
+The last tracker **on `main`** is 2026-11-09. The 2026-11-16 tracker (PR #2976) was still
+open at this pin (`BEHIND`, auto-merge armed); its content is carried below and this run
+supersedes it. No 2026-11-23 tracker branch was found.
+
+Since `5cd7de75`: **no change under `src/`, `android/`, `ios/App`, `supabase/` or
+`functions/`.** Commits are docs plus two dependency bumps: #2990 (26-package
+npm-minor-patch group) and #2985 (`@capacitor/filesystem` 8.1.3 → 8.1.5).
+
+**Not synthesised:** the 2026-11-30 weekly (PR #2992) was open, not on `main`, at this pin.
+Its description says it restores items that earlier weekly carry lists dropped, so **treat
+the lists in this file as possibly incomplete** until that report is synthesised.
+
+**Method:** new documents were read this run (11-16 and 11-23 weeklies in full; 11-30 daily
+diff in its main sections; 11-10 to 11-27 daily diffs by verdict and heading only). Older
+audit documents were **not** re-read; their findings are carried from the prior tracker.
+
+**Verdict: 0 fixed, 0 newly regressed.**
+
+### Summary (this run; supersedes every summary below)
+
+Approximate by construction (MEDIUM/LOW are grouped, so the rows do not sum exactly).
+
+- Total findings: ~451
+- Fixed (code present): ~310
+- Still open: ~144
+- Regressed: 2
+- Needs on-device verification: ~38
+
+### Fixed ✅
+
+None this window.
+
+Runbook checks re-confirmed at this pin (grep): C3 (`presignGate` imported and used), C4
+(`session.peer.metadata`), C6/H13 (`CryptoSigning.jsx` holds no private-key state and
+imports only `copyPlain`), H4, H6 (both methods in `BLOCKED_METHODS`), H7, H11
+(`ColdSign.jsx` deleted, #1796), H15, H16, H-NEW-3, H-NEW-4/M20, RASP-A2, H-NEW-1
+(build-injected `RELEASE_CERT_SHA256`; the CI secret value is not visible). H3's constant
+was removed and replaced by a cost equalizer (`deniabilityUnlock.js`).
+
+### Still Open ⚠️ (re-verified by grep at `d7aa8fd6`)
+
+| ID | Sev | Finding | File:Line |
+|---|---|---|---|
+| N-C2 (weekly H-1) | HIGH | Raw DEK cached under a 30 s device-wide biometric window | `AndroidBiometricCachePlugin.kt:566` |
+| H-1/N-B1 (weekly H-2) | HIGH | EIP-712 shape check fails open (`SafeTx` only in comments; no `TransferWithAuthorization`) | `evm/typed-data.js:20,44` |
+| H-5 (weekly M-7) | MEDIUM | Refused WalletConnect request stays queued: handlers dequeue only after a successful await. This is the fresh grep earlier runs flagged as due | `WalletConnectProvider.jsx` `handlePersonalSign` / `handleSignTypedData` |
+| M-1 | MEDIUM | `SendCrypto.jsx` never reads `blockedActions` | `SendCrypto.jsx` |
+| N-E1 (weekly M-2) | MEDIUM | 1500 ms timeout wraps the probe, outside the latch | `getFreshRaspArtifact.js:61,90` |
+| N-A1 (weekly M-3) | MEDIUM | Manifest has 0 `<queries>` | `AndroidManifest.xml` |
+| weekly M-4 | MEDIUM | Legacy biometric-cache alias `requiresAuth = false` | `AndroidBiometricCachePlugin.kt:530-531` |
+| M-3 (weekly M-5) | MEDIUM (latent) | v3 reseal `kekKdf`; flag still off (flag grep only) | `vault.js:323` |
+| weekly M-6a | MEDIUM | `usedFallback: !stamped && i > 0` | `kekProfiles.js:101` |
+| weekly M-8 | MEDIUM | `estimateGas().catch(() => WC_GAS_CAP)` | `WalletConnectProvider.jsx:824` |
+| M-7 (weekly M-11) | MEDIUM | iOS logs every opened URL (`QA-INSTRUMENT-TEMP`) | `SceneDelegate.swift:67-73` |
+| H10 | HIGH (carried) | SPKI pins are still placeholders | `rpc/pinning.js:47-66` |
+| N-B2 | LOW | Unguarded `BigInt(reqParams[0].value)` | `RequestApprovalModal.jsx:89` |
+
+### New this run
+
+IDs from the 11-23 weekly are prefixed `W23-` because its `N-A*`, `N-B*`, `N-C*`, `N-D*`
+labels collide with existing tracker IDs.
+
+| ID | Sev | Finding | File:Line | Evidence |
+|---|---|---|---|---|
+| W23-M-14 | MEDIUM | Android attestation requires only basic integrity; no root or repack signal | `PlayIntegrityPlugin.kt:205` | (grep) `!meetsBasic`; (doc) analysis |
+| W23-M-15 | MEDIUM | PersonalBackup Recover/Split gate on remote attestation (unconfirmed on device) | `PersonalBackup.jsx:548,813` | (grep) no `excludeAttestation` |
+| W16-L-14 | LOW | Phishing-domain banner is tier-gated in the approval modal | `RequestApprovalModal.jsx` | (doc) |
+| W16-L-15 | LOW (honesty) | "Independent audit" wording on internal reviews | `presign.js:3`, `compose.js:3`, `featureCatalogue.js:314` | (doc) |
+| W16-L-16 | LOW | Web fresh artifact is never ALLOW | `getFreshRaspArtifact.js` | (doc) inference |
+| W16-L-17 | LOW | Clipboard wipe can give up while backgrounded (unconfirmed on device) | `copySecret.js` | (doc) inference |
+| W23-N-A3 | LOW | `'sign'` block is not monotonic across tiers | `degrade.js:226` | (doc) |
+| W23-N-A4 | LOW | Android BLOCK early gate does not stop the bridge | `MainActivity.java:32-36` | (doc) inference |
+| W23-N-A5 | LOW | A loopback port squatter can force BLOCK | `RaspIntegrityPlugin.kt` | (doc) |
+| W23-N-A6 | LOW | iOS hook-library marker lists differ | `.m:384-401,596-612` | (doc) |
+| W23-N-A7 | LOW (owner check) | iOS archive steps may omit `VITE_RELEASE=1` | `docs/RELEASE-v1.0.3.md:114` | (doc) |
+| W23-N-B1 | LOW | Known-bad dApp banner does not block approval | `RequestApprovalModal.jsx` | (doc) |
+| W23-N-B2 | LOW | Per-request Reown Verify context ignored | `WalletConnectProvider.jsx` | (doc) |
+| W23-N-B3 | LOW | No floor on dApp-supplied fee or gas | `WalletConnectProvider.jsx:763-825` | (doc) |
+| W23-N-B4 | LOW | Some refusals throw without `rejectRequest` | `WalletConnectProvider.jsx:738-759` | (doc) |
+| W23-N-B5 | LOW | Unbounded pending-request queue | `WalletConnectProvider.jsx:1014` | (doc) |
+| W23-N-C1 | LOW (honesty) | `fastpathDekCache.js` is dead code with a false header | `fastpathDekCache.js:1-50` | (doc) |
+| W23-N-C2 | LOW | iOS `enroll` leaves a plaintext H copy | `HardwareKekPlugin.m:210` | (doc) |
+| W23-N-C3 | Note | `combineKek` zeroes the caller's H and C | `kek.js:281-282` | (grep) |
+| W23-N-D1 | LOW (owner decision) | PIN minimum is 8 in code; CLAUDE.md says 12 | `pinStrength.js:19` | (grep) |
+| W23-N-D2 | LOW | `nativeClear` may leave a stored unlock secret (unconfirmed) | `biometricUnlock.js` | (doc) |
+| W23-N-D3 | LOW | Biometric unlock does not reset the PIN-attempt counter | `WalletEntry.jsx` | (doc) |
+| DIFF-1130-N-1 | NEEDS-REVIEW | `Package.resolved` pins `ion-ios-filesystem` 1.1.2; the bumped plugin requires 2.0.1. Merged with `xcuitest` failing, so that run compiled nothing | `Package.resolved:19` | (grep) 1.1.2; (doc) diff-2026-11-30 |
+
+Still open from last run: **DIFF-1116-HASHWASM** (NEEDS-REVIEW). `hash-wasm` is
+`^4.13.0`, not pinned exactly, and a name-and-pattern search of the tests found no
+fixed-vector Argon2id check (search not exhaustive).
+
+### Needs On-Device Verification 📱 (additions)
+
+| ID | Why on-device is needed |
+|---|---|
+| DIFF-1130-N-1 | Backup export, recovery-share export and OTA staging on a real iPhone after the filesystem library major bump |
+| W23-M-15 | Confirm Recover/Split is refused on a sideload or non-Play build |
+
+### Regressed 🔴
+
+None new. The two carried items (09-28 H-3 stamp-on-fallback, H-5) remain open.
+
+---
+
+## Previous window (2026-11-09 → 2026-11-16, retained for reference)
+
+Previous run analysed `a09abed2`. `main` has moved to `5cd7de75` (includes the 2026-11-09
+tracker #2960, daily diffs #2968/#2974, and dependency bumps #2969–#2973). **Code under
+`src/`, `android/` and `ios/App/App` did not change** — the only non-doc diffs are
+`package.json` (24-package npm-minor-patch group #2970, `react-i18next` 18 #2971,
+`@capacitor/browser` 8.0.5 #2972, `@capacitor/ios` 8.6.2 #2973 with its LOG-1 patch renamed
+to `patches/@capacitor+ios+8.6.2.patch`) and `ios/Gemfile.lock` (`addressable` 2.9.1).
+
+**The 2026-11-09 weekly audit is now on `main`** (`docs/audit-2026-11-09-weekly.md`, PR
+#2959) and is synthesised below. The 2026-11-16 weekly security audit was **not on `main` at
+this pin** (no open PR either); it lands in a later run. Any NEEDS-REVIEW items in the
+11-16 daily diff (#2974): `hash-wasm` 4.12.0 → 4.13.0 rebuilt the Argon2id WASM modules and
+the vault KDF output against existing blobs has not been verified (**watch item,
+DIFF-1116-HASHWASM, NEEDS-REVIEW**; `vault.js` uses `argon2id` from `hash-wasm`; no
+Argon2id-vector test result seen by this tracker — (doc)).
+
+**Re-verified this run (grep, at `5cd7de75`):** M-7/M-11 `SceneDelegate.swift:67,73`
+`QA-INSTRUMENT-TEMP` markers and `:69` `NSLog` still present (**ninth consecutive
+window**); H-3 `kekProfiles.js:101` `usedFallback: !stamped && i > 0` unchanged; H-1
+`typed-data.js` mentions `SafeTx` only in comments (lines 20, 44), no
+`TransferWithAuthorization`; N-A1 `AndroidManifest.xml` has 0 `<queries>`; N-B2
+`RequestApprovalModal.jsx:89` unguarded `BigInt(reqParams[0].value)`; H-2 `HEARTBEAT_MS =
+60_000` (`useRaspArtifact.js:59`) and `deferAttestation = false` default (`:104`); M-3/M-5
+`AAD_V3_MIGRATION_ENABLED = false` (`vault.js:323`), `KDF_PROFILE_V2_MIGRATION_ENABLED =
+false` (`vault.js:98`); H10 `rpc/pinning.js:47-49` SPKI pins still
+`PLACEHOLDER_*_REPLACE_ON_DEVICE`; N-A2 `TokenApprovals.jsx:21,202` still calls
+`presignGateOrReject`; M-1 `SendCrypto.jsx` imports `presignGate` (`:71`) and has no
+`blockedActions` read; M-2 `FRESH_PROBE_TIMEOUT_MS = 1500` wraps the probe
+(`getFreshRaspArtifact.js:61`); H16 `HardwareKekPlugin.kt:23,95` states
+`AUTH_DEVICE_CREDENTIAL` removed (no active use); RASP-A2 `SendCrypto.jsx:1299,1492` falls
+back to `TIER.BLOCK`; H-NEW-3 `copySecret.js` has the `visibilitychange` listener (`:12,25`);
+`kek.js:193,272` zero helper present. **No regression found.**
+
+### Synthesised this run — 2026-11-09 weekly (all carried / one fixed)
+
+The 11-09 weekly reports **0 CRITICAL, 2 HIGH** and re-confirms every 11-02 item STILL
+PRESENT except N-A2 (FIXED, #2942) and N-A3 (PARTIALLY FIXED). It re-numbers findings with
+its own per-report IDs (H-1, H-2, M-1 … M-11, L-1 … L-13); the mapping to tracker IDs:
+
+| 11-09 ID | Tracker ID | Sev | Finding | Evidence |
+|---|---|---|---|---|
+| H-1 | N-C2 | HIGH (weekly) | Silent fast-path stores raw DEK under 30 s device-wide biometric window; default-on makes the Kotlin accepted-risk comment stale | (grep) code present; (doc) bypass analysis, device-unverified |
+| H-2 | H-1 / N-B1 | HIGH | EIP-712 shape check fails open: `TransferWithAuthorization`, `Withdraw`, CoW `Order`, `Delegation` score `LEVEL.OK` | (grep) no entry in `typed-data.js`; (doc) synthetic-payload result |
+| M-1 | M-1 | MEDIUM | SendCrypto ignores `'sign'` in `blockedActions` (React-state biometric) | (grep) |
+| M-2 | N-E1 | MEDIUM | Native hard-signal latch bypassed by 1500 ms stall: BLOCK degrades to WARN | (grep) timeout present; (doc) analysis |
+| M-3 | N-A1 | MEDIUM | Magisk/Zygisk package probes inert on targetSdk 36 | (grep) 0 `<queries>` |
+| M-4 | — | MEDIUM | Android biometric-cache legacy alias `requiresAuth=false` | (doc) |
+| M-5 | M-3 | MEDIUM (latent) | v3 reseal drops `kekKdf`; flag off | (grep) flag |
+| M-6 | H-3/M-4/L-4/L-5 | MEDIUM | PIN-attempt accounting cluster (timing oracle, late persistence, OOM counted as wrong PIN) | (grep) `kekProfiles.js:101`; rest (doc) |
+| M-7 | H-5 | MEDIUM | Refused WC request stays queued, new instance `:625` | (doc) — **still due a fresh grep** |
+| M-8 | N-B3 | MEDIUM | WC gas/fee fallback holes (1M cap, uncapped fee) | (doc) |
+| M-9 / M-10 | M-2 / N-B5 | MEDIUM | `calldata.js` selector gaps; `personal_sign` unscored | (doc) |
+| M-11 | M-7 | MEDIUM | iOS `SceneDelegate` logs every URL | (grep) |
+| L-3 (NEW) | N-F2 | LOW | Three divergent `presignGateOrReject` implementations; `sendRevoke` does not self-gate | (doc) |
+| L-7 (NEW) | N-F1-D | LOW | Leftover verifier-capture KDF may overlap next unlock (OOM path) | (doc, unconfirmed on device) |
+| L-8 (NEW) | N-F3 | LOW | Custom-token symbol contract-controlled, no "unverified" cue | (doc) |
+| L-9 (NEW) | — | LOW | Expired WC requests may never dequeue (inference; check SDK types) | (doc) |
+| L-11 (NEW) | — | LOW (honesty) | iOS "SecureEnclave" label: H is random in-app bytes, SE-wrapped | (doc) |
+
+### Fixed this run
+
+None. N-A2 (#2942) was recorded fixed in the 11-09 tracker and is re-confirmed present
+(grep). N-A3 stays **open / partially fixed**.
+
+### Regressed
+
+None new. Two carried "regressed-class" items remain open: 09-28 H-3 KEK stamp-on-fallback
+(`kekProfiles.js:101`) and H-5 WC refused-request queue.
+
+### Summary adjustment (this run; supersedes the blocks below)
+
+Prior ~422 total; this run adds the 11-09 new items (N-F2, N-F1-D, N-F3, L-9, L-11 = 5) and
+one daily-diff watch item (DIFF-1116-HASHWASM) = **~428**. Fixed **~310** (unchanged;
+no new fix). Still open **~121**. Regressed **2** (unchanged). Needs on-device **~37**
+(unchanged; `hash-wasm` vector check would add one if run on-device). Counts are approximate
+by construction (MEDIUM/LOW grouped). **No fix landed for any carried item this window.**
+
+---
+
+## Previous window (2026-10-12 → 2026-11-09, retained for reference)
 
 Previous tracker run analysed `4b98715a`. `main` has moved **38 commits** to `a09abed2`.
 Code touching audited surfaces is limited to `src/wallet-core/evm` (custom ERC-20 tokens
