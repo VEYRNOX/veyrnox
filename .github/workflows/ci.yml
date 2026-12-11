@@ -521,6 +521,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Install JS deps and sync Capacitor Android
         run: |
           npm install -g npm@11
@@ -530,11 +531,36 @@ jobs:
       - name: Compile google, samsung, huawei and fdroid source sets
         run: |
           chmod +x gradlew
-          ./gradlew --console=plain \
-            :app:compileGoogleDebugJavaWithJavac \
-            :app:compileSamsungDebugJavaWithJavac \
-            :app:compileHuaweiDebugJavaWithJavac \
-            :app:compileFdroidDebugJavaWithJavac
+          set -o pipefail
+
+          for attempt in 1 2 3; do
+            log="store-flavor-compile-attempt-${attempt}.log"
+            set +e
+            ./gradlew --console=plain \
+              :app:compileGoogleDebugJavaWithJavac \
+              :app:compileSamsungDebugJavaWithJavac \
+              :app:compileHuaweiDebugJavaWithJavac \
+              :app:compileFdroidDebugJavaWithJavac \
+              2>&1 | tee "$log"
+            status=${PIPESTATUS[0]}
+            set -e
+
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              exit "$status"
+            fi
+
+            if [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+
+            delay=$((attempt * 30))
+            echo "Maven Central throttled dependency downloads; retrying in ${delay}s"
+            sleep "$delay"
+          done
         working-directory: android
 
   android-release:
