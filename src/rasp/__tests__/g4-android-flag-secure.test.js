@@ -75,13 +75,16 @@ describe('G4 — Android FLAG_SECURE (MainActivity.java regression pin)', () => 
   });
 
   it('declares HIDE_OVERLAY_WINDOWS — the call throws SecurityException without it', () => {
-    const manifest = readFileSync(
+    // Parsed, not grepped: a commented-out declaration is not an element.
+    const xml = readFileSync(
       path.join(root, 'android/app/src/main/AndroidManifest.xml'),
       'utf8',
-    ).replace(/<!--[\s\S]*?-->/g, '');
-    expect(manifest).toMatch(
-      /<uses-permission\s+android:name="android\.permission\.HIDE_OVERLAY_WINDOWS"\s*\/>/,
     );
+    const doc = new DOMParser().parseFromString(xml, 'text/xml');
+    const declared = [...doc.getElementsByTagName('uses-permission')].map((el) =>
+      el.getAttribute('android:name'),
+    );
+    expect(declared).toContain('android.permission.HIDE_OVERLAY_WINDOWS');
   });
 
   it('WebView CDP debugging is disabled in release builds', () => {
