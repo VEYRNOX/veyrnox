@@ -15,7 +15,7 @@ Registry of the recurring skills under `.claude/scheduled-tasks/`. Each has its 
 
 ## Weekly — upstream residual watchers (read-only, evidence-based)
 
-One per accepted residual in `.claude/scheduled-tasks/veyrnox-daily-dep-audit/SKILL.md`, which is the source of truth for each residual's rationale. A watcher reports; it never edits a residual entry or opens a PR.
+One per accepted residual in `.claude/scheduled-tasks/veyrnox-daily-dep-audit/SKILL.md`, which is the source of truth for each residual's rationale, except entries marked **Not tracked** (currently the nested `zod` copies). A watcher reports; it never edits a residual entry or opens a PR.
 
 **Registration lives in the scheduler, not in git, so this list cannot prove a task exists.** Confirm with `list_scheduled_tasks` — check `enabled`, and check `lastRunAt` against the merge time of any runbook change. This section listed two deleted watchers as live until 2026-09-10 (see Retired below); that is the failure mode to expect here.
 
