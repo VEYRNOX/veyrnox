@@ -37,7 +37,7 @@ Legend: ✅ present/strong · ⚠️ present but weak/evadable/unvalidated · �
 | Code obfuscation | ✅ core feature | ⚠️ **G1b BUILT (PR #917)** — `veyrnoxObfuscatorPlugin` string-array+base64 encoding under `VITE_RELEASE=1`; G1a ProGuard `-repackageclasses`/`-allowaccessmodification` on Android; chunk filenames still visible (unrenameable Rollup cross-chunk specifiers); object-key mangling off (Capacitor bridge safety); commercial shielding (Promon/Guardsquare) remains TARGET | `vite.config.js`, `android/app/proguard-rules.pro` |
 | Anti-decompilation / packing | ✅ | ❌ `jadx`/`apktool`/reading the web bundle all work | — |
 | White-box cryptography | ✅ protects keys in use | ❌ — but uses **hardware-backed keys** (SE/StrongBox/WebAuthn) instead, a legitimate alternative | `src/wallet-core/keystore/` |
-| Overlay / tapjacking defense | ✅ | ⚠️ **BUILT (Android):** `filterTouchesWhenObscured` on the Capacitor WebView in `MainActivity.java` — NOT device-verified, iOS absent | `android/app/src/main/java/com/veyrnox/app/MainActivity.java` |
+| Overlay / tapjacking defense | ✅ | ⚠️ **BUILT (Android):** `filterTouchesWhenObscured` on the Capacitor WebView, plus `setHideOverlayWindows(true)` on API 31+, in `MainActivity.java` — NOT device-verified; partial overlays still possible on API 24-30; iOS absent | `android/app/src/main/java/com/veyrnox/app/MainActivity.java` |
 | Screen-capture / screenshot block | ✅ | ⚠️ **BUILT (Android):** `FLAG_SECURE` window-wide in `MainActivity.java` — NOT device-verified (WebView propagation unconfirmed); iOS `UIScreen.isCaptured` absent | `android/app/src/main/java/com/veyrnox/app/MainActivity.java` |
 | Keylogger / IME protection | ✅ | ❌ not in scope | — |
 | Memory / anti-dump protection | ✅ | ❌ attacker can hook the JS that reads the verdict; heap residue is a known open item (iOS-F5) | — |
@@ -93,18 +93,19 @@ Ranked by **leverage** (impact ÷ effort). Each item is a *capability* gap; clos
 - [ ] **False-positive sweep** across clean devices/OS versions — RASP must not block legitimate users.
 - **Effort (remaining):** high (physical hostile devices; iOS needs a Mac). **Impact:** medium — structural pins prove the chain holds in CI; real hostile-device runs prove it holds on-device.
 
-### G4 — Broaden runtime coverage beyond the pre-sign moment  · **PARTIAL — FLAG_SECURE + filterTouchesWhenObscured BUILT (Android) · remaining items PLANNED**
+### G4 — Broaden runtime coverage beyond the pre-sign moment  · **PARTIAL — FLAG_SECURE + filterTouchesWhenObscured + setHideOverlayWindows BUILT (Android) · remaining items PLANNED**
 RASP only guards signing. High-value moments — seed reveal, export, clipboard, unlock — are outside its window.
 - [ ] Extend the `detect → degrade` chokepoint to seed-reveal / export / import entry (the `SENSITIVE` set already exists in `degrade.js:41` but is only consulted for the strongest tiers).
 - [x] **BUILT (Android — `android/app/src/main/java/com/veyrnox/app/MainActivity.java`):**
   - `FLAG_SECURE` (`WindowManager.LayoutParams.FLAG_SECURE`) — blocks screenshots, screen recording, and the recents/app-switcher thumbnail for the whole window. Applied window-wide as the safer default for a self-custody wallet. **Honest limitation:** propagation into the Capacitor WebView surface is NOT device-verified; a real device test (`DEVICE_VERIFY=1 npm run android:test:flag-secure`) is required to confirm FLAG_SECURE applies to the in-WebView content, not just the native window chrome.
-  - `filterTouchesWhenObscured` (`getBridge().getWebView().setFilterTouchesWhenObscured(true)`) — refuses tap events on the Capacitor WebView when another app's overlay window is above it, blocking overlay-phishing/tapjacking attacks. **Honest limitation:** propagation into the Capacitor WebView surface is NOT device-verified on a real overlay-phishing device.
-  - Both are BUILT / NOT device-verified, INTERNAL — not independently audited.
+  - `filterTouchesWhenObscured` (`getBridge().getWebView().setFilterTouchesWhenObscured(true)`) — refuses a tap on the Capacitor WebView when the touched point is covered by another app's window. **Honest limitation:** propagation into the Capacitor WebView surface is NOT device-verified on a real overlay-phishing device.
+  - `setHideOverlayWindows(true)` (API 31+, with the `HIDE_OVERLAY_WINDOWS` permission) — hides other apps' overlay windows while the wallet window is shown, closing the partial-overlay case `filterTouchesWhenObscured` misses. **Honest limitations:** NOT device-verified; API 24-30 keeps only the touched-point filter; accessibility-service overlays are not covered.
+  - All three are BUILT / NOT device-verified, INTERNAL — not independently audited.
 - [ ] **Remaining PLANNED items:**
   - Seed-reveal screen-specific `FLAG_SECURE` enable/disable on iOS (`UIScreen.isCaptured` equivalent, `UIApplication.beginIgnoringInteractionEvents`).
   - `UIScreen.isCaptured` on iOS (detect screen mirroring / AirPlay capture).
   - Overlay/tapjacking defense on iOS.
-- **Effort:** low–medium (Android FLAG_SECURE/filterTouchesWhenObscured done; iOS items remain). **Impact:** medium — FLAG_SECURE window-wide is already a real protection; device-verification and iOS parity are the open actions.
+- **Effort:** low–medium (Android FLAG_SECURE/filterTouchesWhenObscured/setHideOverlayWindows done; iOS items remain). **Impact:** medium — FLAG_SECURE window-wide is already a real protection; device-verification and iOS parity are the open actions.
 
 ### G5 — Independent audit of the RASP path  · **OUTSTANDING · gates VALIDATED**
 Per CLAUDE.md §24, RASP is a device-attestation-adjacent control and must not be trusted until externally reviewed.

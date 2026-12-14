@@ -105,6 +105,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Anti-tapjacking: MainActivity calls setHideOverlayWindows(true) on API 31+,
+         which throws SecurityException without this. Normal permission, no prompt. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- Required for the QR-code scanner in the Send flow and for WalletConnect
          pairing (src/components/QRScanner.jsx uses navigator.mediaDevices.getUserMedia
          via Capacitor's WebView; the WebView's onPermissionRequest requires this

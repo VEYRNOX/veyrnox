@@ -65,6 +65,25 @@ describe('G4 — Android FLAG_SECURE (MainActivity.java regression pin)', () => 
     expect(match).not.toBeNull();
   });
 
+  // Partial-overlay tapjacking: filterTouchesWhenObscured only drops a tap when the
+  // touched point is covered. On API 31+ the window must hide app overlays outright,
+  // so one cannot sit over the recipient or amount while Confirm stays tappable.
+  it('hides non-system overlay windows on API 31+', () => {
+    expect(src).toMatch(
+      /^[ \t]*if\s*\(\s*Build\.VERSION\.SDK_INT\s*>=\s*Build\.VERSION_CODES\.S\s*\)\s*\{\s*getWindow\(\)\s*\.\s*setHideOverlayWindows\(\s*true\s*\)\s*;/m,
+    );
+  });
+
+  it('declares HIDE_OVERLAY_WINDOWS — the call throws SecurityException without it', () => {
+    const manifest = readFileSync(
+      path.join(root, 'android/app/src/main/AndroidManifest.xml'),
+      'utf8',
+    ).replace(/<!--[\s\S]*?-->/g, '');
+    expect(manifest).toMatch(
+      /<uses-permission\s+android:name="android\.permission\.HIDE_OVERLAY_WINDOWS"\s*\/>/,
+    );
+  });
+
   it('WebView CDP debugging is disabled in release builds', () => {
     expect(src).toContain('setWebContentsDebuggingEnabled(false)');
     expect(src).toContain('if (!BuildConfig.DEBUG)');
