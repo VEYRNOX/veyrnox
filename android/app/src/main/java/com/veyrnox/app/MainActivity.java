@@ -1,6 +1,7 @@
 package com.veyrnox.app;
 
 import android.app.AlertDialog;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.WebView;
@@ -104,6 +105,15 @@ public class MainActivity extends BridgeActivity {
         // Send button and harvest the tap. Called after super.onCreate() so the Bridge
         // and its WebView are already initialised.
         getBridge().getWebView().setFilterTouchesWhenObscured(true);
+
+        // The filter above only drops a tap when the touched point is covered. An
+        // overlay over the recipient or amount still leaves Confirm tappable, so
+        // hide other apps' overlays for as long as this window is shown. API 31+
+        // only: older versions keep the touched-point filter alone. Does not cover
+        // accessibility-service overlays. NOT device-verified.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getWindow().setHideOverlayWindows(true);
+        }
 
         // Disable remote WebView debugging in release builds so an attacker with ADB
         // access cannot attach Chrome DevTools to read in-memory JS state or drive the
