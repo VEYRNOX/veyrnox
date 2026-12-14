@@ -139,6 +139,18 @@ describe('initSentry guards', () => {
     });
   });
 
+  // N-4 (I3): client reports bypass beforeSend, so a dropped decoy-session
+  // event would still produce a request when the page is hidden.
+  it('disables client reports, which bypass the beforeSend deniability drop', async () => {
+    const Sentry = await import('@sentry/react');
+    await withEnv({ VITE_SENTRY_DSN: 'https://x@y/1' }, async () => {
+      const { initSentry } = await loadFresh();
+      initSentry();
+      const [options] = Sentry.init.mock.calls[0];
+      expect(options.sendClientReports).toBe(false);
+    });
+  });
+
   it('reportError is a no-op until init has run', async () => {
     const Sentry = await import('@sentry/react');
     const { reportError } = await loadFresh();

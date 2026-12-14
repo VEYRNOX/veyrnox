@@ -117,6 +117,9 @@ export function initSentry() {
       frameContextLines: 0,
     },
     tracesSampleRate: 0,
+    // Client reports bypass beforeSend, so a decoy-session drop would still
+    // produce a request when the page is hidden (I3).
+    sendClientReports: false,
     beforeSend: scrub,
     beforeBreadcrumb: () => null,
   });
