@@ -118,3 +118,34 @@ describe('FeeSelector — interval refetch after mid-session demo flip is gated 
     expect(estimateEvm).toHaveBeenCalledTimes(1);
   });
 });
+
+// --- the fee-read failure must not announce the session type ---
+//
+// The gate above throws an internal code. Rendering error.message verbatim put
+// "FEE_ESTIMATE_SUPPRESSED_DENIABILITY" on screen in a decoy session, which
+// tells a coercer the wallet is a decoy. The only safe rendering is one that is
+// IDENTICAL to an ordinary network failure in a real session.
+describe('FeeSelector — fee-read failure is not a deniability tell (I3)', () => {
+  async function renderedFailure() {
+    // The component sets retry: 1, so the error renders after one ~1s backoff.
+    const { container } = renderSelector(new QueryClient());
+    await waitFor(() => expect(container.textContent).toMatch(/Couldn't read live fees/), { timeout: 5000 });
+    const text = container.textContent;
+    cleanup();
+    return text;
+  }
+
+  it('shows a decoy session exactly what a real session shows on a network failure', async () => {
+    estimateEvm.mockRejectedValue(new Error('could not detect network (SERVER_ERROR)'));
+    const real = await renderedFailure();
+    expect(estimateEvm).toHaveBeenCalled();
+
+    estimateEvm.mockClear();
+    setDeniabilitySession(true);
+    const decoy = await renderedFailure();
+    expect(estimateEvm).not.toHaveBeenCalled();
+
+    expect(decoy).toBe(real);
+    expect(decoy).not.toMatch(/deniab|suppress|decoy|I3/i);
+  }, 15_000);
+});

@@ -73,6 +73,7 @@ import { deriveSigningPolicy } from "@/policy/signingPolicy";
 import { simulateEvmTransaction } from "@/wallet-core/evm/simulate";
 import { getToken } from "@/wallet-core/evm/tokens";
 import { screenRecipient } from "@/wallet-core/evm/poison";
+import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { verifyLiveChainId, applyEstimatedGasLimit } from "@/wallet-core/evm/preflight.js";
 import SecurityAdvisorBanner from "@/components/SecurityAdvisorBanner";
 import { isValidAddressForCurrency } from "@/lib/addressValidation";
@@ -1777,7 +1778,7 @@ export default function SendCrypto() {
         setStep("confirm");
         return;
       }
-      toast.error(err?.message || tw("send.toasts.send_failed_fallback"));
+      toast.error(safeErrorMessage(err, tw("send.toasts.send_failed_fallback")));
     },
   });
 
@@ -1871,7 +1872,7 @@ export default function SendCrypto() {
       return;
     }
     if (isDeniabilityOrDemoActive() || DEMO) {
-      toast.error('Digital Shield signing is disabled in demo and deniability sessions.');
+      toast.error('Could not prepare the Digital Shield request.');
       return;
     }
     setDigitalShieldBusy(true);
@@ -1959,7 +1960,7 @@ export default function SendCrypto() {
       }
       setDigitalShieldDialogOpen(true);
     } catch (err) {
-      toast.error(err?.message || 'Could not prepare the Digital Shield request.');
+      toast.error(safeErrorMessage(err, 'Could not prepare the Digital Shield request.'));
     } finally {
       setDigitalShieldBusy(false);
     }
@@ -2041,7 +2042,7 @@ export default function SendCrypto() {
       void trackEvent(EVENT.SEND_COMPLETED, { currency: selectedWallet?.currency }).catch(() => {});
       markFirstSend();
     } catch (err) {
-      setDigitalShieldError(err?.message || 'Could not verify the Digital Shield response.');
+      setDigitalShieldError(safeErrorMessage(err, 'Could not verify the Digital Shield response.'));
       errorHaptic();
     } finally {
       setDigitalShieldBusy(false);
