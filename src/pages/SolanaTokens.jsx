@@ -34,8 +34,10 @@ export default function SolanaTokens() {
     try {
       const sol = await getBalanceSol(NETWORK_KEY, solAccount.address);
       setBalance(sol);
-    } catch (e) {
-      setError(`RPC unavailable — ${e?.message || String(e)}`);
+    } catch {
+      // I3: fixed copy for every failure. The provider's deniability guard throws
+      // a string that names the session type, so no error detail is shown.
+      setError("Couldn't load your balance. Try again in a moment.");
     } finally {
       setLoading(false);
     }

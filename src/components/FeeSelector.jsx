@@ -109,7 +109,7 @@ export default function FeeSelector({ chain, networkKey, symbol, decimals, usdRa
     return gate(() => estimateSolFeeTiers({ networkKey }));
   }, [chain, networkKey, gasLimitHint, from, to, txData, value]);
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["fee-tiers", chain, networkKey, gasLimitHint, from, to, txData, value],
     queryFn,
     staleTime: 15_000,
@@ -223,7 +223,10 @@ export default function FeeSelector({ chain, networkKey, symbol, decimals, usdRa
       {isError && (
         <div className="flex items-start gap-2 text-xs text-caution">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>Couldn't read live fees ({String(error?.message || "network error")}). The wallet will use a safe default fee.</span>
+          {/* I3: fixed copy for every failure. The deniability gate above throws
+              an internal code, and showing any error detail here would let a
+              decoy session be told apart from an ordinary network failure. */}
+          <span>Couldn't read live fees. The wallet will use a safe default fee.</span>
         </div>
       )}
 

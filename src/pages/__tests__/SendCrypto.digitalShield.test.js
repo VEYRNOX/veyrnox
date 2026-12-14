@@ -42,9 +42,11 @@ describe('SendCrypto — Digital Shield air-gap branch', () => {
   });
 
   it('fails closed for demo and deniability sessions before preparing a QR request', () => {
-    expect(src).toMatch(/Digital Shield signing is disabled in demo and deniability sessions/);
-    expect(src).toMatch(/isDeniabilityOrDemoActive\(\)/);
-    expect(src).toMatch(/DEMO/);
+    // Pin the gate itself: it must return BEFORE the request is prepared. The copy
+    // must not say why, because naming the session type exposes a decoy (I3).
+    expect(src).toMatch(
+      /if \(isDeniabilityOrDemoActive\(\) \|\| DEMO\) \{\s*toast\.error\('Could not prepare the Digital Shield request\.'\);\s*return;\s*\}\s*setDigitalShieldBusy\(true\);/
+    );
   });
 
   it('finalizes the signed response locally before broadcast instead of trusting the device blindly', () => {
