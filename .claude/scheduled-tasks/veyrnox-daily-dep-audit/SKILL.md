@@ -60,7 +60,9 @@ Check the Veyrnox wallet project at `/Users/aljobson/Documents/GitHub/veyrnox` f
 
 2a. Apply the accepted-residuals list (see below). An advisory is suppressed only
     if its **root package** matches an entry AND its severity is still at or below
-    the severity recorded there. Suppressed advisories are excluded from the
+    the severity recorded there. **If the entry has a `Scope` line, every condition
+    in it must also hold**; if any fails, suppress nothing for that root and surface
+    it as a new finding. Suppressed advisories are excluded from the
     findings tables — but never from the counts, and never silently: the widget
     must always state how many were suppressed and why (step 3, last bullets).
 
@@ -104,6 +106,8 @@ Advisories that have been reviewed, understood, and consciously accepted. They a
 suppressed from the findings tables but still counted, and the suppression is always
 stated on the widget. Suppression is scoped by **root package name**, never by
 severity band — a new low-severity advisory in some other package must still surface.
+An entry may narrow that further with a **Scope** line (specific advisories and install
+paths); it can never widen it.
 Residuals with a dedicated upstream watcher carry a **Tracked** line; ones without carry
 a **Not tracked** line and are nobody's job until someone looks.
 
@@ -284,6 +288,58 @@ Two consequences worth carrying:
   with the Ledger chain. Kept as one line in case Ledger support returns: that version
   is a major *downgrade* and still declares `@ethersproject/*` v5, so it never cleared
   this advisory. Evaluated and rejected 2026-07-19.
+
+### `zod` (nested copies only) — max severity: high — accepted 2026-12-14
+
+- **Scope (ALL must hold, or suppress nothing for `zod`):**
+  1. the only advisory on the `zod` root is `GHSA-mrhx-c7xc-m3w5`; AND
+  2. every path in the `zod` finding's `nodes` is one of:
+     - `node_modules/@reown/appkit-wallet/node_modules/zod` (3.22.4)
+     - `node_modules/@coinbase/cdp-sdk/node_modules/zod` (3.25.76)
+     - `node_modules/@vercel/cli-config/node_modules/zod` (4.1.11)
+
+  Fewer paths is fine. A new advisory or a new path, including the root
+  `node_modules/zod`, is a NEW finding: surface the whole `zod` cluster.
+- **Advisory:** GHSA-mrhx-c7xc-m3w5, HIGH, "Zod can exhaust memory while validating
+  oversized constrained collections". Vulnerable `< 4.6.6`. Availability only; it does not
+  expose data. The root `zod` is 4.6.7 and patched.
+- **Why accepted: the vulnerable code is not reachable and is not in the web bundle.**
+  Checked 2026-12-14 against `origin/main` `20ef29d5` and the published 1.8.24 tarballs.
+  1. `src/lib/walletConnectAppSdk.js`, used only by the `/connect` page, is the only `src/`
+     file that imports an affected package. The signing flow in
+     `src/wallet-core/evm/walletconnect/session.js` uses `@reown/walletkit`, which is not
+     in this cluster.
+  2. `@reown/appkit-wallet` calls `zod` only in `W3mFrame.js`, in `message` listeners for
+     the email and social login iframe. Those listeners do not check `event.origin`, so
+     they would accept hostile input **if they were ever registered**.
+  3. They are not registered. `UniversalConnector` imports `@reown/appkit/core`, whose
+     client never creates the auth provider. It also forces `manualWCControl: true`, which
+     skips the remote feature fetch that could otherwise override our local
+     `email: false, socials: false`.
+  4. All 562 JS chunks reachable from the PR #3009 preview were searched. `ZodError`,
+     `invalid_type`, `W3mFrame: invalid frame event`, `w3m-secure-iframe` and `cdp-sdk`
+     had zero matches. Controls from the same packages (`Error connecting to wallet`,
+     `@w3m-frame/`) did match, so the search was able to find this code.
+  5. The Coinbase and Vercel copies arrive through optional dependencies and are not
+     bundled. `functions/`, `workers/` and `supabase/functions/` do not import `zod`.
+- **Not established:** the iOS and Android bundles were not inspected separately (they are
+  built from the same source), and no runtime attack was attempted. This is an INTERNAL
+  code and bundle review, not an independent audit.
+- **Fix status, checked 2026-12-14:** none for Reown. `@reown/appkit-wallet@2.0.0` is
+  `latest` and still pins `zod` 3.22.4. Patched releases exist for the other two parents
+  (`@coinbase/cdp-sdk` 1.64.1, `@vercel/cli-config` 0.5.1); taking them would shrink the
+  count and change nothing that ships.
+- **Accounts for** 14 high findings at `20ef29d5`: `zod`; eight `@reown/*` (`appkit`,
+  `appkit-controllers`, `appkit-pay`, `appkit-scaffold-ui`, `appkit-ui`,
+  `appkit-universal-connector`, `appkit-utils`, `appkit-wallet`); `@coinbase/cdp-sdk`,
+  `abitype`, `@vercel/blob`, `@vercel/cli-config` and `@vercel/oidc`.
+- **Revisit trigger:** a Reown release moves `appkit-wallet` to `zod >= 4.6.6`; OR the app
+  enables AppKit email or social login; OR any code imports `@reown/appkit` directly
+  instead of through `UniversalConnector`; OR `UniversalConnector` stops importing
+  `@reown/appkit/core` or stops forcing `manualWCControl` (re-check on ANY `@reown/appkit*`
+  version change); OR `ZodError` or `W3mFrame: invalid frame event` appears in a built
+  bundle; OR the advisory is re-rated above high.
+- **Not tracked:** no watcher. Nothing checks these triggers automatically.
 
 ## Retired residuals
 

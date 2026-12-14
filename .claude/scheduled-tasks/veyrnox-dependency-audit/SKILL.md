@@ -77,8 +77,8 @@ git show origin/main:.claude/scheduled-tasks/veyrnox-daily-dep-audit/SKILL.md > 
 git cat-file -s origin/main:.claude/scheduled-tasks/veyrnox-daily-dep-audit/SKILL.md
 ```
 
-**Read the list each run; do not hardcode its contents here.** As of 2026-09-03 one root
-is accepted — `elliptic`, 5 low — but that number has moved twice in a month. Only
+**Read the list each run; do not hardcode its contents here.** The accepted roots and
+their counts change. Only
 entries under `## Accepted residuals` suppress anything; `## Retired residuals` is history
 and must never match.
 
@@ -87,6 +87,8 @@ Rules, in order of importance:
 1. **Never spawn a fix agent, open a PR, or propose a remediation for an advisory whose
    root package is on that list.** Suppression is scoped by ROOT package name: if a
    finding traces back to an accepted root through its `via` chain, it is covered.
+   **If the entry has a `Scope` line, every condition in it must also hold.** If any
+   fails, treat that root as NEW: it is not covered, and Step 1c must not short-circuit.
 2. **Report accepted residuals as accepted, never as new.** Name each suppressed root, its
    count, and its watcher. Never omit the suppression — a finding that vanishes without a
    trace is what I4 (fail honest) forbids.
