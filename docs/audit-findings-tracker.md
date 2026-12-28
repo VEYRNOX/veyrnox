@@ -1,17 +1,180 @@
 # Audit Findings Tracker
-Last updated: 2026-11-30
-Analysed against: origin/main @ `d7aa8fd6d1a16adfd9271f36990deac7052cae09`
-(clean branch worktree cut from `origin/main` per Step 0 — not the live checkout,
-not a `git show` fallback. macOS/zsh.)
+Last updated: 2026-12-28
+Analysed against: origin/main @ `1a867e423be775504f6874403be750a1903d1fe7`
+(clean branch worktree cut from `origin/main` per Step 0. Not the live checkout, not a
+`git show` fallback. macOS/zsh.)
 
 > Automated weekly synthesis of every finding across the audit corpus, checked against a
-> **pinned snapshot of `origin/main`**. **Static analysis only.** "FIXED" means the code
-> change is present on `main` — it does **not** mean the control is verified working
-> on-device, on-chain, or against a live backend. Rows tagged `(grep)` were re-verified
-> against source this run; rows tagged `(doc)` carry the status recorded in an audit doc or
-> PR history and were not independently re-checked.
+> **pinned snapshot of `origin/main`**. **Static analysis only. INTERNAL.** "FIXED" means the
+> code change is present on `main`. It does **not** mean the control is verified working
+> on-device, on-chain, or against a live backend. Rows tagged `(grep)` were checked against
+> source this run; rows tagged `(doc)` carry the status recorded in an audit doc or PR history.
 
-## Window since last run (2026-11-16 → 2026-11-30)
+## Window since last run (2026-11-30 → 2026-12-28)
+
+No tracker ran for 12-07, 12-14 or 12-21 (no branch or PR found). This run covers four weeks and
+synthesises three weekly audits that the last tracker had not read:
+`docs/audit-2026-11-30-weekly.md`, `docs/audit-2026-12-07-weekly.md` and
+`docs/audit-2026-12-14-weekly.md`. No 12-21 or 12-28 weekly is on `main` at this pin.
+
+App code changed in three commits, all on 2026-12-14, and each one adds or tightens a control:
+#3007 (Android overlays), #3011 (Sentry client reports), #3012 (deniability error text).
+The rest is dependencies, CI and docs.
+
+The 11-30 and 12-07 weeklies also restored findings that earlier weekly carry lists had dropped
+(R-1 to R-15).
+
+**Method:** the three weeklies, the ten daily diffs from 12-01 to 12-28 on `main` and the two new
+dependency audits were read in full. Older audit documents were **not** re-read; their findings
+are carried from the prior tracker.
+
+**Verdict: 3 fixed (all found inside this window), 0 newly regressed. No finding that was open
+in the last tracker has been fixed.**
+
+### Summary (this run; supersedes every summary below)
+
+Approximate by construction (MEDIUM/LOW are grouped, and the rows do not sum exactly).
+
+- Total findings: ~494
+- Fixed (code present): ~313
+- Still open: ~185
+- Regressed: 2 (both carried)
+- Needs on-device verification: ~42
+
+The rise in open items is mostly newly found or restored findings in older code, not new defects.
+
+### Fixed ✅
+
+| ID | Severity | Finding | Fixed in | Confirmed by |
+|---|---|---|---|---|
+| DIFF-1212-N-4 | LOW (I3, latent) | Sentry client reports bypassed the decoy-session filter | #3011 | (grep) `sendClientReports: false`, `sentry.js:122` |
+| FIX-3012 | I3 tell | Internal deniability-guard text could reach the screen on send, fee and Solana paths | #3012 | (grep) `safeErrorMessage.js`, used in `SendCrypto.jsx:1781,1963,2045`; other two paths (doc) diff-2026-12-16 |
+| DEP-1214-WS | HIGH (dependency) | `ws` memory-exhaustion advisory in runtime copies | #3009 | (grep) lockfile runtime copies are 8.23.2 and 7.5.15; the Appium dev copies are unchanged |
+
+Also added, not a prior finding: Android 12+ hides other apps' overlays over the wallet (#3007,
+(grep) `MainActivity.java:114-115`). The code itself says NOT device-verified.
+
+**Runbook checks at this pin (grep), no regression:** C3, C4, C6/H13 (`CryptoSigning.jsx` scopes
+the key in `withPrivateKey` and imports only `copyPlain`), H4, H6, H7, H15, H16 (comments only),
+H-NEW-1 (build-injected; the CI secret value is not visible), H-NEW-3, H-NEW-4/M20, RASP-A2 (both
+fallbacks are `TIER.BLOCK`). H11: `ColdSign.jsx` no longer exists. H3: the constant was removed and
+replaced by a cost equalizer in `deniabilityUnlock.js`, whose known gap is M-6a below.
+H10 is still open.
+
+### Still Open ⚠️
+
+**ID note.** The weekly reports reuse `N-*` labels that already mean something else in this
+tracker. New items are therefore prefixed with their report: `W30-` (11-30), `W07-` (12-07),
+`W14-` (12-14). Drop the prefix to find the item in that report. `R-n` labels are unique.
+
+#### HIGH
+
+| ID | Finding | File:Line | First reported | Evidence |
+|---|---|---|---|---|
+| W14-N-A10 | Android Play Integrity may never return a verdict: the verifier rejects any token that is not 3 parts. Google's token format is inference; a device check decides | `PlayIntegrityJwsVerifier.kt:101` | 2026-12-14 | (grep) check present; (doc) effect |
+| W14-N-B12 | WalletConnect teardown does not run on lock; its only caller is an effect inside the page-mounted provider | `WalletConnectProvider.jsx:1032-1040` | 2026-12-14 | (grep) single caller; (doc) mount analysis |
+| W14-N-C13 | iOS does not register `VeyrnoxEnclave`, so the mandatory Hardware KEK gate would not appear. Conflicts with a TestFlight observation in `Feature-Status.md` | `scripts/register-local-ios-plugins.mjs:29` | 2026-12-14 | (grep) absent from the list, no manual registration found; (doc) effect |
+| W14-N-D10 | The critical-action second factor can be switched off or removed without that factor | `TwoFactorSettings.jsx:92-103,145-158`; `BiometricAuth.jsx:133-142,280-286`; `WalletProvider.jsx:1398-1420` | 2026-12-14 | (grep) |
+| N-C2 (weekly H-1) | Raw DEK cached under a 30 s device-wide biometric window. The "owner-accepted, OFF by default" comment is contradicted by the default-on setting; re-confirm acceptance | `AndroidBiometricCachePlugin.kt:324,566` | 2026-10-12 | (grep), including the default (`fastpathUnlock.js:63`) |
+| H-1/N-B1 (weekly H-2) | EIP-712 shape check fails open. The 12-07 weekly adds that typed-data signing has no second factor, spend cap or Theft Protection check | `evm/typed-data.js:20,44` | 2026-09-28 | (grep) no named entry; (doc) impact |
+| 09-28 H-3 (weekly M-6a) | Real and duress PIN unlock timing differ on unstamped KEK vaults. **Carried regression.** Rating restored to HIGH by the 11-30 weekly; not measured | `kekProfiles.js:101` | 2026-09-28 | (grep) |
+| R-3 | Theft Protection's "biometric" accepts the device passcode | `biometric.js:158-170` | 2026-09-14 | (grep) |
+| H10 | SPKI pins are placeholders (16 entries) | `rpc/pinning.js:47-66` | carried | (grep) |
+
+#### MEDIUM, new to this tracker
+
+| ID | Finding | File:Line | First reported | Evidence |
+|---|---|---|---|---|
+| W30-N-D4 | With Face-ID-to-decoy on a KEK vault, the decoy can open without a biometric match | `WalletProvider.jsx:1839,2303-2317` | 2026-11-30 | (grep) prompt-free read and `skipBiometric`; (doc) full path |
+| W30-N-B6 | No idempotency on `eth_sendTransaction`: an error after broadcast leaves the request approvable | `WalletConnectProvider.jsx:827-831` | 2026-11-30 | (grep) |
+| W30-N-B7 | The typed-data prompt can show fields that are not signed (ethers behaviour is inference), and hides content nested below depth 6 | `typed-data.js:217` | 2026-11-30 | (grep) depth limit; rest (doc) |
+| W30-N-B8 | WalletConnect teardown sends relay traffic as deniability starts (SDK inference) | `session.js:328-356` | 2026-11-30 | (doc) |
+| W14-N-C14 | Latent: registering the Enclave plugin would silently strip the KEK. **Never fix W14-N-C13 by registering the class alone** | `native.js:214,1469`; `WalletProvider.jsx:2019-2048` | 2026-12-14 | (grep) wrap write present; (doc) analysis |
+| R-10 | Share-based seed restore has no RASP import gate | `RestoreFromShares.jsx` | 2026-10-26 | (grep) no gate call |
+| R-11 | `WalletAccessReset` imports with no RASP gate | `WalletAccessReset.jsx` | 2026-10-26 | (grep) no gate call |
+| R-12 | WalletConnect priority fee ignores the tip ceiling | `walletconnect/fee.js:62-76` | 2026-10-26 | (doc) |
+
+#### MEDIUM, restored or carried
+
+| ID | Finding | File:Line | Evidence |
+|---|---|---|---|
+| R-1 (09-28 H-9) | Remote attestation runs on primary unlock paths | `theftProtection.js:163,176` | (grep) default probe |
+| R-2 (09-28 H-8) | Theft Protection refuses unlock on any tier other than ALLOW | `theftProtection.js:180` | (grep) |
+| R-4 (09-28 H-6) | Theft Protection does not run on the fast-path biometric unlock | `WalletProvider.jsx:2356-2398` | (doc) |
+| R-5 (09-28 M-5) | A duress unlock clears the wrong-PIN counter. Owner ruling needed | `WalletEntry.jsx:1089` | (grep) |
+| R-6 (09-28 M-6) | Decoy Settings shows a one-line placeholder for the security block | `Settings.jsx:427-433` | (grep) |
+| R-7 | Theft Protection prompts on primary unlock only. Owner decision | `theftProtection.js:168` | (grep) |
+| R-8 | An over-limit WalletConnect send is cleared by a biometric | `WalletConnectProvider.jsx:701-714` | (doc) |
+| R-9 | The daily spend cap does not count WalletConnect sends | `WalletConnectProvider.jsx` | (grep) no `Transaction.create` |
+| 09-28 H-2 (weekly L-1) | Attestation traffic on dashboard mounts and every 60 s. Re-rated HIGH → MEDIUM on 11-30 | `useRaspArtifact.js:104` | (doc) |
+| 09-28 H-4 (weekly L-2) | Decoy shows WARN where the real wallet shows ALLOW. Re-rated HIGH → MEDIUM on 11-30 | `attestation.js:244-246` | (doc) |
+| H-5 (weekly M-7) | A refused WalletConnect request stays queued. **Carried regression** | `WalletConnectProvider.jsx:1128,1147,1243` | (grep) dequeue lines; (doc) flow |
+| M-1 | `SendCrypto.jsx` never reads `blockedActions` | `SendCrypto.jsx` | (grep) |
+| N-E1 (weekly M-2) | A 1500 ms timeout wraps the probe, outside the latch | `getFreshRaspArtifact.js:61,90` | (grep) |
+| N-A1 (weekly M-3) | Manifest has 0 `<queries>` | `AndroidManifest.xml` | (grep) |
+| weekly M-4 | Legacy biometric-cache alias is not auth-bound. The 11-30 weekly corrects an earlier mitigation claim | `AndroidBiometricCachePlugin.kt:530-531` | (grep) |
+| M-3 (weekly M-5) | v3 reseal drops `kekKdf` (latent; flag `false`) | `vault.js:323` | (grep) flag |
+| weekly M-6b/c | PIN counter is saved after the KDF; out-of-memory counts toward the wipe | `WalletEntry.jsx:1129-1206` | (doc) |
+| weekly M-8 | Gas estimate failure falls back to the cap | `WalletConnectProvider.jsx:824` | (grep) |
+| weekly M-9, M-10, M-12, M-13 | Calldata gaps; `personal_sign` unscored; request expiry not enforced; WARN biometric is a caller-set boolean | see 11-30 weekly | (doc) |
+| M-7 (weekly M-11) | iOS logs every opened URL through a temporary QA block | `SceneDelegate.swift:67-73` | (grep) |
+| W23-M-14 | Android attestation requires only basic integrity. Moot while W14-N-A10 holds | `PlayIntegrityPlugin.kt:205` | (grep) |
+| W23-M-15 | PersonalBackup Recover/Split gate on remote attestation | `PersonalBackup.jsx:548,813` | (grep) |
+
+#### LOW, new to this tracker
+
+Full descriptions are in the named weekly. `(doc)` unless marked.
+
+| Report | Items |
+|---|---|
+| 11-30 | W30-N-B9 `from` not bound to the session's accounts; W30-N-B10 raw session topic in telemetry; W30-N-C4 RASP block reported as a lost key; W30-N-C5 stale M2c comments; W30-N-C6 `deleteWrappingKey` has no RASP gate; W30-N-C7 invalidated key still releases the cached PIN; W30-N-D5 cancelling the KEK sheet deletes the biometric cache; W30-N-D6 verifier can repopulate after lock; W30-N-D7 stale comment |
+| 12-07 | W07-N-B11 daily cap fails open when history cannot be read, **rises to MEDIUM once R-9 is fixed** (grep, `WalletConnectProvider.jsx:1194`); W07-N-C8 failed enrolment can delete a key still in use (grep, `native.js:1921`); W07-N-C9 malformed IV throws an uncoded error (grep, `kek.js:349-352`); W07-N-C10 wrong Keychain comment; W07-N-A8 wrong Frida comment; W07-N-A9 a tripped probe canary is discarded (grep, `nativeProbe.js:182-185`); W07-N-D8 seed copy may sync to other devices; W07-N-D9 one-shot timing tell after upgrade; INFO W07-N-C11, W07-N-C12 |
+| 12-14 | W14-N-A11 Frida port probe on the main thread; W14-N-B13 attested origin not checked against the known-bad list; W14-N-C15 `--uitest-fresh-install` wipe switch has no DEBUG guard (grep, `AppDelegate.swift:36`); W14-N-D11 a Theft Protection refusal leaves the decrypted container in memory (grep, `WalletProvider.jsx:1943,1972`); W14-N-D12 changing the PIN disarms Face-ID-to-decoy; W14-N-D13 cancelling a prompt resets the attempt cap (grep, `TwoFactorGate.jsx:51`); W14-N-D14 duress and panic PINs are not checked against the real PIN; INFO W14-N-D15 |
+| Restored | R-13 step-up out-of-memory counts as a wrong PIN; R-14 plaintext PIN kept in an unread ref all session (grep, `WalletProvider.jsx:419,2102`); R-15 background events use up the clipboard-wipe retries |
+
+LOW items carried from earlier runs are unchanged. Two were strengthened by later reports:
+W23-N-A4 (on the Android block path, `super.onCreate(null)` runs before the block screen; (grep)
+`MainActivity.java:33-37`) and N-B2 (`RequestApprovalModal.jsx:89`, (grep)). W23-N-D1 stays an
+owner decision: `MIN_PIN_LENGTH = 8` in code, 12 in CLAUDE.md (grep).
+
+#### Dependencies, CI and process
+
+| ID | Finding | Evidence |
+|---|---|---|
+| DIFF-1201-N-2 | `Verify on-chain evidence` was still failing on 2026-12-27. The 12-01 scan found receipts for the 4 flagged txids on a second node, so it read this as a false alarm. While it stays red, a real failure would look the same. `Advisories Refresh` had also failed on every listed run | (gh) latest run; rest (doc) |
+| DIFF-1201-N-3 | This public repository carries detail on unfixed findings. Owner decision | (gh) visibility is PUBLIC; (doc) |
+| DIFF-1130-N-1 | `Package.resolved` still pins `ion-ios-filesystem` 1.1.2. iOS simulator smoke has since compiled and passed with 2.0.1 | (grep) pin; (doc) smoke run |
+| DEP-ZOD | Nested `zod` advisory accepted as a scoped residual (#3010). No watcher for its revisit triggers | (grep) nested copies present; (doc) |
+| DIFF-1116-HASHWASM | `hash-wasm` is `^4.13.0`, not pinned exactly | (grep) |
+| DIFF-0914-SOLANA-PIN | `@solana/web3.js` is caret-ranged | (grep) |
+| DIFF-1022-NPMRC | The temporary `before=2026-10-21` install freeze is still in `.npmrc` | (grep) |
+| DIFF-1001-CHANGELOG | `CHANGELOG.md:94` still says all 2026-09-21 findings were addressed | (grep) |
+
+### Needs On-Device Verification 📱 (additions)
+
+| ID | Finding | Why on-device is needed |
+|---|---|---|
+| W14-N-A10 | Android integrity verdict | Open the RASP Security page on a clean phone with the store build. `integrity_unavailable` supports the finding; `clean` refutes it |
+| W14-N-C13 | iOS KEK enrolment gate | Fresh install with biometrics enrolled, create a wallet, see whether the Hardware KEK screen appears |
+| W30-N-D4 | Decoy opens after a cancelled prompt | Needs a KEK vault with Face-ID-to-decoy on a physical device |
+| #3007 | Overlay hiding | Not device-verified. Android 11 and older, and accessibility overlays, are not covered |
+
+No recorded result for any of these was found in the documents read this run.
+
+### Regressed 🔴
+
+None new. The two carried items remain open:
+
+| ID | Finding | What broke |
+|---|---|---|
+| 09-28 H-3 (weekly M-6a) | Unlock timing | #2731 stamps a vault only after a fallback match, so an unstamped current-profile vault never gets stamped |
+| H-5 (weekly M-7) | Refused WalletConnect request stays queued | Dequeue runs only after a successful await |
+
+---
+
+## Previous window (2026-11-16 → 2026-11-30, retained for reference)
+
+Previous run analysed `d7aa8fd6`.
 
 The last tracker **on `main`** is 2026-11-09. The 2026-11-16 tracker (PR #2976) was still
 open at this pin (`BEHIND`, auto-merge armed); its content is carried below and this run
